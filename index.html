@@ -23,7 +23,7 @@
   --bg:#fbf7f1; --surface:#ffffff; --surface2:#f4ede3; --text:#241d17;
   --muted:#7a6d60; --line:#e6dccc; --accent:#a1662f; --accent-soft:#f2e4d3;
   --shadow:0 1px 2px rgba(60,40,20,.06),0 8px 24px rgba(60,40,20,.06);
-  --fs:18px; color-scheme:light;
+  --fs:18px; --tb:61px; --navh:72px; color-scheme:light;
   --font:'ML Serif','Noto Serif Malayalam','Manjari','Nirmala UI',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
 }
 html[data-font="sans"]{--font:'ML Sans','Noto Sans Malayalam','Manjari','Nirmala UI',system-ui,sans-serif}
@@ -103,7 +103,7 @@ input{font:inherit}
 /* ---------- testament / book / chapter selects ---------- */
 .selbar{
   display:flex;gap:8px;align-items:center;position:sticky;z-index:25;
-  top:61px;margin:0 -20px;padding:10px 20px 8px;background:var(--bg);
+  top:var(--tb);margin:0 -20px;padding:10px 20px 8px;background:var(--bg);
 }
 .selbar select{
   -webkit-appearance:none;appearance:none;
@@ -122,8 +122,8 @@ input{font:inherit}
 /* ---------- layout ---------- */
 .wrap{display:flex;max-width:1180px;margin:0 auto}
 aside{
-  width:288px;flex:none;border-right:1px solid var(--line);height:calc(100vh - 61px);
-  position:sticky;top:61px;display:flex;flex-direction:column;background:var(--bg);
+  width:288px;flex:none;border-right:1px solid var(--line);height:calc(100dvh - var(--tb));
+  position:sticky;top:var(--tb);display:flex;flex-direction:column;background:var(--bg);
 }
 aside .searchbox{padding:12px}
 .searchinput{
@@ -459,10 +459,13 @@ footer.stamp{text-align:center;font-size:11px;color:var(--muted);padding:26px 0 
 .pbtns button.danger{color:#b3261e;border-color:#b3261e55}
 @media (max-width:900px){
   aside{display:none}
-  main{padding:0 16px 120px}
-  .selbar{margin:0 -16px;padding:9px 16px 7px;top:calc(61px + env(safe-area-inset-top))}
-  /* 16px stops iOS from zooming the page when a field gets focus */
-  .searchinput,.fld input,.fld textarea,.xrrow select,.selbar select{font-size:16px}
+  main{padding:0 16px calc(var(--navh) + 44px)}
+  .selbar{margin:0 -16px;padding:9px 16px 7px;top:var(--tb)}
+  /* 16px stops iOS zooming the page when a field gets focus */
+  .searchinput,.fld input,.fld textarea,.xrrow select,.selbar select,
+  .notebox,.nparea,.prnote,.rt{font-size:16px}
+  /* Safari can flicker fixed bars that blur the page behind them */
+  .topbar,.chnav{background:var(--bg);backdrop-filter:none;-webkit-backdrop-filter:none}
   #selCh{flex-basis:58px;width:58px}
 }
 @media (max-width:520px){
@@ -695,6 +698,11 @@ footer.stamp{text-align:center;font-size:11px;color:var(--muted);padding:26px 0 
       <div class="stepper"><button id="fsDown">A−</button><span id="fsVal">18</span><button id="fsUp">A+</button></div>
     </div>
     <div class="row" style="display:block">
+      <div class="lbl">Reading voice<small id="voiceHint">Used by Read chapter aloud</small></div>
+      <select id="voiceSel" class="searchinput" style="margin-top:9px"></select>
+      <div class="notebtns" style="margin-top:8px"><button id="voiceTest">Test this voice</button></div>
+    </div>
+    <div class="row" style="display:block">
       <div class="lbl">Theme<small>Choose colours</small></div>
       <div class="themes" id="themeGrid">
         <button data-theme="paper"><span class="sw" style="--sb:#fbf7f1;--st:#241d17;--sa:#a1662f"></span>Paper</button>
@@ -823,6 +831,13 @@ function verseText(b,c,i){
   if(ml&&ml[i]) return ml[i];
   return BIBLE[b].c[c][i];
 }
+/* speech uses the Malayalam text even when the screen shows the transliteration,
+   so the words are pronounced as Malayalam rather than Telugu in Malayalam letters */
+function speechText(b,c,i){
+  const ml=BIBLE2?mlChapter(b,c):null;
+  if(ml&&ml[i]) return ml[i];
+  return BIBLE[b].c[c][i];
+}
 
 const $=id=>document.getElementById(id);
 const LS='mlbible.v1';
@@ -840,6 +855,7 @@ if(S.ver!=='ml'&&S.ver!=='tl') S.ver='tl';
 if(typeof S.par!=='boolean') S.par=false;
 if(!S.notes||typeof S.notes!=='object') S.notes={};
 if(!Array.isArray(S.promises)) S.promises=[];
+if(typeof S.voiceURI!=='string') S.voiceURI='';
 
 function save(){try{localStorage.setItem(LS,JSON.stringify(S));}catch(e){}}
 function toast(msg){const t=$('toast');t.textContent=msg;t.classList.add('on');clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove('on'),1600);}
@@ -1253,10 +1269,22 @@ document.addEventListener('keydown',e=>{
 /* ---------- boot ---------- */
 let verses=0;
 BIBLE.forEach(b=>b.c.forEach(c=>verses+=c.length));
-const STAMP='v4.5 · build 2026-12-13 · 66 books · 1,189 chapters · '+verses.toLocaleString('en-IN')+' verses';
+const STAMP='v4.7 · build 2026-12-13 · 66 books · 1,189 chapters · '+verses.toLocaleString('en-IN')+' verses';
 $('stamp').textContent=STAMP;
 
 applyTheme(); applyFont(); applyFontFace();
+function fitLayout(){
+  const tb=document.querySelector('.topbar');
+  const nav=document.querySelector('.chnav');
+  if(tb&&tb.offsetHeight) document.documentElement.style.setProperty('--tb',tb.offsetHeight+'px');
+  if(nav&&nav.offsetHeight) document.documentElement.style.setProperty('--navh',nav.offsetHeight+'px');
+}
+fitLayout();
+window.addEventListener('resize',fitLayout);
+window.addEventListener('orientationchange',()=>setTimeout(fitLayout,350));
+if(window.visualViewport) visualViewport.addEventListener('resize',fitLayout);
+if(document.fonts&&document.fonts.ready) document.fonts.ready.then(fitLayout);
+setTimeout(fitLayout,400);
 let b0=0,c0=0;
 const h=location.hash.slice(1).split('/');
 if(h.length===2&&h[0]!==''&&!isNaN(+h[0])){ b0=+h[0]-0; c0=+h[1]; }
@@ -1268,9 +1296,46 @@ function ttsAvail(){ return !!(window.speechSynthesis && window.SpeechSynthesisU
 function ttsVoices(){ try{ return speechSynthesis.getVoices()||[]; }catch(e){ return []; } }
 function ttsPick(){
   const vs=ttsVoices();
-  TTS.voice=vs.find(v=>/^ml([-_]|$)/i.test(v.lang||''))||vs.find(v=>/malayalam/i.test(v.name||''))||null;
+  let v=null;
+  if(S.voiceURI) v=vs.find(x=>x.voiceURI===S.voiceURI);
+  if(!v) v=vs.find(x=>/^ml([-_]|$)/i.test(x.lang||''))||vs.find(x=>/malayalam/i.test(x.name||''));
+  if(!v) v=vs.find(x=>/^(te|kn|hi|ta)([-_]|$)/i.test(x.lang||''));
+  TTS.voice=v||null;
   return TTS.voice;
 }
+function fillVoices(){
+  const sel=$('voiceSel'); if(!sel) return;
+  const vs=ttsVoices();
+  if(!vs.length){ sel.innerHTML='<option value="">No voices available yet</option>'; return; }
+  const isMl=v=>/^ml([-_]|$)/i.test(v.lang||'');
+  const ml=vs.filter(isMl), rest=vs.filter(v=>!isMl(v));
+  sel.innerHTML='';
+  const add=(list,group)=>{
+    if(!list.length) return;
+    const g=document.createElement('optgroup'); g.label=group;
+    list.forEach(v=>{
+      const o=document.createElement('option');
+      o.value=v.voiceURI; o.textContent=v.name+' · '+(v.lang||'?');
+      g.appendChild(o);
+    });
+    sel.appendChild(g);
+  };
+  add(ml,'Malayalam'); add(rest,'Other languages');
+  const cur=ttsPick();
+  if(cur) sel.value=cur.voiceURI;
+  const hint=$('voiceHint');
+  if(hint) hint.textContent=ml.length?('Malayalam voice · '+ml[0].name):'No Malayalam voice on this device';
+}
+$('voiceSel').onchange=e=>{ S.voiceURI=e.target.value; save(); ttsPick(); toast('Voice changed'); };
+$('voiceTest').onclick=()=>{
+  if(!ttsAvail()){ toast('No speech in this browser'); return; }
+  stopSpeak();
+  const u=new SpeechSynthesisUtterance('യഹോവ എന്റെ ഇടയനാകുന്നു; എനിക്കു മുട്ടുണ്ടാകയില്ല.');
+  u.lang='ml-IN';
+  const v=ttsPick(); if(v) u.voice=v;
+  u.rate=TTS.rate;
+  speechSynthesis.speak(u);
+};
 if(ttsAvail()){ ttsPick(); try{ speechSynthesis.onvoiceschanged=ttsPick; }catch(e){} }
 
 function stopSpeak(){
@@ -1297,7 +1362,8 @@ function speakFrom(b,c,from,to){
     TTS.noVoiceWarned=true;
     $('pStatus').textContent='No Malayalam voice on this phone — add one in phone settings';
   } else {
-    $('pStatus').textContent='Reading';
+    const vv=TTS.voice;
+    $('pStatus').textContent='Reading · '+(vv?vv.name+' ('+vv.lang+')':'default voice');
   }
   speakNext();
 }
@@ -1307,7 +1373,7 @@ function speakNext(){
   if(TTS.i>=TTS.q.length){ stopSpeak(); return; }
   const it=TTS.q[TTS.i];
   if(it.b!==S.b||it.c!==S.c){ stopSpeak(); return; }
-  const u=new SpeechSynthesisUtterance(verseText(it.b,it.c,it.i));
+  const u=new SpeechSynthesisUtterance(speechText(it.b,it.c,it.i));
   u.lang='ml-IN';
   const v=ttsPick(); if(v) u.voice=v;
   u.rate=TTS.rate; u.pitch=1; u.volume=1;
@@ -1341,12 +1407,15 @@ document.querySelectorAll('#verSeg button').forEach(b=>b.onclick=()=>{
   S.ver=b.dataset.ver; save(); openChapter(S.b,S.c);
 });
 $('btnPar').onclick=()=>{ S.par=!S.par; save(); openChapter(S.b,S.c); };
-$('btnRead').onclick=()=>{
+$('btnRead').onclick=async()=>{
   if(TTS.on&&TTS.q.length){ stopSpeak(); toast('Stopped'); return; }
+  if(!BIBLE2){ try{ await loadBible2(); }catch(e){} }
+  if(!ttsVoices().length){ toast('No speech voices on this device'); return; }
   speakFrom(S.b,S.c,0,null);
 };
 $('vSpeak').onclick=()=>{ speakFrom(curV.b,curV.c,curV.v,curV.v); };
-function speakVerse(v){
+async function speakVerse(v){
+  if(!BIBLE2){ try{ await loadBible2(); }catch(e){} }
   const same=TTS.on&&TTS.q.length===1&&TTS.q[0].b===S.b&&TTS.q[0].c===S.c&&TTS.q[0].i===v;
   if(same){ stopSpeak(); return; }
   speakFrom(S.b,S.c,v,v);
@@ -1729,6 +1798,8 @@ if(false){
   });
 }
 
+fillVoices();
+if(ttsAvail()){ try{ speechSynthesis.addEventListener('voiceschanged',fillVoices); }catch(e){} }
 openChapter(b0,c0);
 
 /* ================= testament / book / chapter selects ================= */
