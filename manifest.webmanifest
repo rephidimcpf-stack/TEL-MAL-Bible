@@ -1,0 +1,19 @@
+{
+  "name": "Holy Bible — Malayalam",
+  "short_name": "Bible",
+  "description": "Malayalam Bible: BSI Telugu transliteration and the public-domain Malayalam 1910 text, offline",
+  "lang": "ml",
+  "dir": "ltr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "background_color": "#fbf7f1",
+  "theme_color": "#a1662f",
+  "categories": ["books", "lifestyle"],
+  "icons": [
+    { "src": "./icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "./icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "./icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
