@@ -785,16 +785,27 @@ function loadBible2(){
   if(BIBLE2) return Promise.resolve(BIBLE2);
   if(window.__ML_BIBLE__){ BIBLE2=window.__ML_BIBLE__; return Promise.resolve(BIBLE2); }
   if(loadBible2._p) return loadBible2._p;
+  const viaFetch=()=>fetch('./data/ml.js',{cache:'no-cache'}).then(r=>{
+      if(!r.ok) throw new Error('data/ml.js → HTTP '+r.status+(r.status===404?' (file not uploaded)':''));
+      return r.text();
+    }).then(txt=>{
+      const i=txt.indexOf('{');
+      if(i<0) throw new Error('data/ml.js is not the expected file');
+      const json=JSON.parse(txt.slice(i).replace(/;\s*$/,''));
+      window.__ML_BIBLE__=json;
+      return json;
+    });
   loadBible2._p=new Promise((res,rej)=>{
+    const ok=()=>{
+      if(window.__ML_BIBLE__){ BIBLE2=window.__ML_BIBLE__; res(BIBLE2); return true; }
+      return false;
+    };
     const s=document.createElement('script');
     s.src='./data/ml.js';
-    s.onload=()=>{
-      if(window.__ML_BIBLE__){ BIBLE2=window.__ML_BIBLE__; res(BIBLE2); }
-      else rej(new Error('data/ml.js did not provide the text'));
-    };
-    s.onerror=()=>{ loadBible2._p=null; rej(new Error('data/ml.js could not be loaded')); };
+    s.onload=()=>{ if(ok()) return; viaFetch().then(j=>{BIBLE2=j;res(j);}).catch(rej); };
+    s.onerror=()=>{ viaFetch().then(j=>{BIBLE2=j;res(j);}).catch(rej); };
     document.head.appendChild(s);
-  });
+  }).catch(e=>{ loadBible2._p=null; throw e; });
   return loadBible2._p;
 }
 function needsSecond(){ return S.par||S.ver==='ml'; }
@@ -874,12 +885,12 @@ async function openChapter(b,c,verse){
   $('topTitle').textContent=bk.n+' '+(c+1);
   $('pickCh').textContent='Chapter '+(c+1);
 
-  let mlFailed=false;
+  let mlFailed=false, mlErr='';
   const wantVer=S.ver, wantPar=S.par;
   if(needsSecond()&&!BIBLE2){
     $('verses').innerHTML='<div class="hint">Loading Malayalam text…</div>';
     try{ await loadBible2(); }
-    catch(e){ mlFailed=true; S.ver='tl'; S.par=false; }
+    catch(e){ mlFailed=true; mlErr=(e&&e.message)||'unknown error'; S.ver='tl'; S.par=false; }
   }
   $('verSeg').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x.dataset.ver===S.ver));
   $('btnPar').classList.toggle('on',S.par);
@@ -927,7 +938,9 @@ async function openChapter(b,c,verse){
   if(mlFailed){
     const d=document.createElement('div');
     d.className='note';
-    d.innerHTML='The Malayalam text could not be loaded. Make sure <b>data/ml.js</b> sits next to index.html — <button class="retrybtn" id="retryMl">try again</button>';
+    d.innerHTML='The Malayalam text could not be loaded.<br><b>'+esc(mlErr)+'</b><br>'+
+      'Upload the <b>data</b> folder (with ml.js inside) next to index.html — '+
+      '<button class="retrybtn" id="retryMl">try again</button>';
     vs.insertBefore(d,vs.firstChild);
     const rb=$('retryMl');
     if(rb) rb.onclick=()=>{ S.ver=wantVer; S.par=wantPar; openChapter(b,c); };
@@ -1232,7 +1245,7 @@ document.addEventListener('keydown',e=>{
 /* ---------- boot ---------- */
 let verses=0;
 BIBLE.forEach(b=>b.c.forEach(c=>verses+=c.length));
-const STAMP='v4.3 · build 2026-12-13 · 66 books · 1,189 chapters · '+verses.toLocaleString('en-IN')+' verses';
+const STAMP='v4.4 · build 2026-12-13 · 66 books · 1,189 chapters · '+verses.toLocaleString('en-IN')+' verses';
 $('stamp').textContent=STAMP;
 
 applyTheme(); applyFont(); applyFontFace();

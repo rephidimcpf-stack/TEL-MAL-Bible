@@ -1,5 +1,5 @@
 /* Malayalam Bible app — offline cache */
-const CACHE = 'mlbible-v4.3';
+const CACHE = 'mlbible-v4.4';
 const ASSETS = [
   './',
   './index.html',
